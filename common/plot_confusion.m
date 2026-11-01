@@ -1,9 +1,10 @@
 function plot_confusion(R, plotTitle, outFile)
     fig = figure;
-    cc = confusionchart(R.confusion, cellstr(R.classes), ...
+    confusionchart(R.confusion, cellstr(R.classes), ...
         RowSummary="row-normalized", Title=plotTitle);
     if nargin > 2
-        mkdir(fileparts(outFile));
+        d = fileparts(outFile);
+        if ~isempty(d) && ~isfolder(d), mkdir(d); end
         exportgraphics(fig, outFile, ContentType="vector");
     end
 end
