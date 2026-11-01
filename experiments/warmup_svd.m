@@ -43,11 +43,13 @@ fig = figure; hold on
 for rep = reps
     for method = methods
         t = rows(rows.rep == rep & rows.method == method, :);
-        errorbar(t.r, t.acc_mean, t.acc_std, "-o", DisplayName=rep + " + " + upper(method))
+        if method == "lda", ls = "-o"; else, ls = "--s"; end
+        errorbar(t.r, t.acc_mean, t.acc_std, ls, DisplayName=rep + " + " + upper(method))
     end
 end
 yline(1/numel(unique(y)), "--", "chance", HandleVisibility="off")
 set(gca, XScale="log"); grid on
+xlim([1.5 150]); ylim([0.2 0.9])
 xlabel("number of modes r"); ylabel("accuracy (5-fold, grouped by track)")
 legend(Location="southeast")
 exportgraphics(fig, "results/figures/svd_warmup_accuracy_vs_r.pdf", ContentType="vector")
@@ -78,3 +80,13 @@ yBest = store.(best.rep + "_" + best.method)(:, rList == best.r);
 R = evaluate_predictions(y, yBest, fold);
 plot_confusion(R, sprintf("SVD (%s) + %s, r = %d", best.rep, upper(best.method), best.r), ...
     "results/figures/svd_warmup_confusion.pdf");
+
+% ---- Paired comparison per fold: pool+LDA vs raw+LDA
+for r0 = [10 50]
+    j  = find(rList == r0);
+    Ra = evaluate_predictions(y, store.pool_lda(:, j), fold);
+    Rb = evaluate_predictions(y, store.raw_lda(:, j), fold);
+    d  = Ra.accuracy_folds - Rb.accuracy_folds;
+    fprintf("pool+LDA minus raw+LDA (r=%d): %.3f +- %.3f, better in %d of %d folds\n", ...
+        r0, mean(d), std(d), sum(d > 0), numel(d));
+end
