@@ -1,3 +1,4 @@
+cd(fileparts(fileparts(mfilename("fullpath"))))   % always work from the repo root
 addpath(genpath(pwd))
 rng(42)
 C = readtable("data/warmup_clips.csv");
