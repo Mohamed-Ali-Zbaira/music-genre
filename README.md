@@ -11,16 +11,16 @@ compare it with a ready-made AI reference.
 
 | Student | Planned part | Status |
 |---|---|---|
-| Zbaira Mohamed Ali (H594PN) | SVD/PCA "eigen-spectrogram" pipeline with LDA/kNN | Common pipeline done, own method not started |
+| Zbaira Mohamed Ali (H594PN) | SVD/PCA "eigen-spectrogram" pipeline with LDA/kNN | Common pipeline done; SVD pipeline done on the warm-up stage, genre stage next |
 | Sanjida Mafuza Khanom (PC9YNV) | Spectral and cepstral features with kNN/LDA/SVM | To be filled in by Sanjida |
 
 The division of work above is a proposal and will be confirmed with the supervisor.
 Shared work: data pipeline and clip table, grouped splits and evaluation framework,
 reference AI solution (YAMNet/VGGish), final comparison, introduction and conclusions.
 
-## Current status (updated 23 October 2026, week 2 of 8)
+## Current status (updated 1 November 2026)
 
-Overall progress: about 10 %. We are on schedule for the week 2 milestone.
+Overall progress: about 25 %.
 
 ### Done
 
@@ -29,18 +29,17 @@ Overall progress: about 10 %. We are on schedule for the week 2 milestone.
 - [x] FMA metadata downloaded, `tracks.csv` parsed (`data/read_metadata.m`)
 - [x] FMA-small downloaded (8000 tracks, 30 s each, 8 genres); fma_small is sufficient, fma_medium is not needed
 - [x] Warm-up artists selected: Kellee Maize (Hip-Hop), Derek Clegg (Folk), Phemale (Pop), SPCZ (Electronic), 30 random tracks each (`data/warmup_tracks.csv`, seed 42)
-- [x] First clip loaded, spectrogram plotted and checked by listening
 - [x] Clip table for the warm-up stage: 120 tracks, 708 five-second clips (`data/warmup_clips.csv`)
+- [x] Grouped, stratified split by track (`common/grouped_split.m`), with a test that no track is shared between folds
+- [x] Evaluation framework: accuracy and macro-F1 (mean and std over folds), confusion matrix (`common/evaluate_predictions.m`, `common/plot_confusion.m`), checked with perfect and random predictions
+- [x] SVD/PCA + LDA/kNN on the warm-up stage, comparing the raw log-mel spectrogram with a time-pooled version (mean and std per mel band)
 
-### In progress / next
+### Next
 
-- [ ] Grouped split by track (band stage) and by artist (genre stage), `common/grouped_split.m`
-- [ ] Evaluation framework: accuracy, confusion matrix, macro-F1, mean and std over folds
-- [ ] SVD/PCA + LDA/kNN on the warm-up stage
-- [ ] Features + kNN/LDA/SVM on the warm-up stage
+- [ ] Grouped split by artist and the genre stage on FMA-small (at least 6 genres)
+- [ ] Features + kNN/LDA/SVM (Sanjida)
 - [ ] Reference AI solution (YAMNet/VGGish embeddings + SVM/LDA)
-- [ ] Genre stage on FMA-small (at least 6 genres)
-- [ ] Experiments: number of SVD modes, clip length (1 to 10 s), clip position, leaky vs. grouped split, GTZAN comparison
+- [ ] Experiments: leaky vs. grouped split, number of SVD modes, clip length (1 to 10 s), clip position, GTZAN comparison
 - [ ] Report (LaTeX, Overleaf) and Beamer presentation
 
 ### Schedule
@@ -48,20 +47,40 @@ Overall progress: about 10 %. We are on schedule for the week 2 milestone.
 | Week | Milestone | State |
 |---|---|---|
 | 1 | Repository, MATLAB set-up, data download, first spectrograms | Done |
-| 2 | Clip table, grouped splits, evaluation framework, artist selection | In progress (clip table and artist selection done) |
-| 3-4 | First working version of each method on band identification | Not started |
+| 2 | Clip table, grouped splits, evaluation framework, artist selection | Done |
+| 3-4 | First working version of each method on band identification | SVD/PCA done; features and reference AI not started |
 | 5 | All methods on genre identification | Not started |
 | 6 | Tuning and additional experiments | Not started |
 | 7 | Final results, report draft on Overleaf | Not started |
 | 8 | Report finished, presentation rehearsed | Not started |
+
+## Results so far (warm-up stage, 4 artists)
+
+Protocol: 5-fold cross-validation, grouped by track, chance level 25 %.
+All preprocessing (mean removal, SVD) is fitted on the training folds only.
+
+| Method | Accuracy | Macro-F1 |
+|---|---|---|
+| SVD on pooled spectrogram + LDA, r = 50 | 0.776 +- 0.064 | 0.772 +- 0.069 |
+| SVD on raw spectrogram + LDA, r = 120 | 0.689 +- 0.044 | 0.685 +- 0.048 |
+
+Observations:
+
+- The pooled representation (mean and std of each mel band over time) is better than the raw spectrogram vector, which is not shift-invariant in time.
+- LDA is better than kNN for both representations.
+- With pooled features the accuracy reaches a plateau of about 0.75 to 0.78 from about r = 10 modes, so the best r is not sharply defined (the std over folds is 0.02 to 0.07).
+- The largest confusion is Phemale (Pop) predicted as SPCZ (Electronic).
+- The best r was chosen on the same folds used for evaluation, so the best numbers are slightly optimistic.
+
+The full table is in `results/tables/svd_warmup.csv` and the figures are in `results/figures/`.
 
 ## Repository layout
 
 ```
 music-genre/
   data/         metadata reader, artist selection, clip lists (no audio in Git)
-  common/       clip table, clip loading, grouped splits, evaluation, plotting
-  svd/          SVD/PCA + LDA/kNN pipeline
+  common/       clip table, clip loading, log-mel cache, grouped splits, evaluation, plotting
+  svd/          SVD/PCA + LDA/kNN classifier
   features/     spectral/cepstral features + kNN/LDA/SVM pipeline
   reference/    pretrained-network pipeline
   experiments/  one script per stage and per experiment
@@ -83,20 +102,24 @@ for the reference solution).
 
 ```matlab
 addpath(genpath(pwd))
-rng(42)
 
 T = read_metadata();                       % parses tracks.csv, caches data/tracks_table.mat
-select_warmup_artists();                   % writes data/warmup_tracks.csv
+select_warmup_artists();                   % writes data/warmup_tracks.csv (seed 42)
 C = make_clip_table("data/warmup_tracks.csv", "data/warmup_clips.csv");
-x = load_clip(C.track_id(1), C.offset(1)); % 5 s, 22050 Hz, mono
+
+test_grouped_split                         % checks that no track is shared between folds
+test_evaluation                            % checks the metrics on perfect and random predictions
+warmup_svd                                 % SVD/PCA + LDA/kNN, writes results/tables and results/figures
 ```
 
-Audio files and `.mat` caches are not committed (see `.gitignore`). Only CC-licensed FMA
-audio is used.
+The first run of `warmup_svd` computes the log-mel spectrograms of all clips and caches
+them in `results/cache/` (a few minutes). Audio files and `.mat` caches are not committed
+(see `.gitignore`). Only CC-licensed FMA audio is used.
 
 ## Conventions
 
 - Sampling rate 22050 Hz, mono, five-second clips.
+- Log-mel spectrogram: 64 bands, window 2048 samples, hop 512 samples.
 - Fixed random seed `rng(42)` in every script.
 - All preprocessing (standardisation, SVD, feature selection) is fitted on the training fold only.
 - Splits are grouped by track (band stage) and by artist (genre stage) to avoid data leakage.
