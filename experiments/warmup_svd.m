@@ -59,8 +59,10 @@ A  = double(M.raw);
 [U, S, ~] = svd(A - mean(A, 2), "econ");
 s  = diag(S);
 fig = figure; tiledlayout(1, 2);
-nexttile; semilogy(s, ".-"); grid on; xlabel("mode"); ylabel("singular value")
-nexttile; plot(cumsum(s.^2)/sum(s.^2), "-"); grid on; xlabel("mode"); ylabel("cumulative energy")
+nexttile; semilogy(s(1:end-1), ".-"); grid on
+xlabel("mode"); ylabel("singular value")
+nexttile; plot(cumsum(s.^2)/sum(s.^2), "-"); grid on; ylim([0 1])
+xlabel("mode"); ylabel("cumulative energy")
 exportgraphics(fig, "results/figures/svd_warmup_singular_values.pdf", ContentType="vector")
 
 % ---- Figure 3: the first four eigen-spectrograms
