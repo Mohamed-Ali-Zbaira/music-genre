@@ -3,3 +3,4 @@
 *.wav
 data/fma_*
 results/cache/
+reference/models/
