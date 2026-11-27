@@ -2,13 +2,15 @@ function yPred = feature_classify(Xtr, ytr, gtr, Xte, method)
     % Feature-based classifier. Standardisation, and for the SVM the choice of the
     % hyperparameters (grouped inner cross-validation), use the training clips only.
     %   Xtr, Xte : clips x features;  ytr : labels;  gtr : groups of the training clips
-    %   method   : "knn", "lda" or "svm"
+    %   method   : "knn", "lda", "svm" (tuned) or "svmfixed" (C = 1, KernelScale = 2*sqrt(d))
     ytr = string(ytr(:));
     switch lower(method)
         case "svm"
             [C, ks] = tune_svm(Xtr, ytr, gtr);
             fprintf("   SVM: C = %g, KernelScale = %.1f\n", C, ks)
             yPred = fit_predict(Xtr, ytr, Xte, "svm", [C ks]);
+        case "svmfixed"
+            yPred = fit_predict(Xtr, ytr, Xte, "svm", [1 2*sqrt(size(Xtr, 2))]);
         otherwise
             yPred = fit_predict(Xtr, ytr, Xte, lower(method), []);
     end
