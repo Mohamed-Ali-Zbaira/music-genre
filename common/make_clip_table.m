@@ -3,7 +3,7 @@ function C = make_clip_table(tracksCsv, outCsv, labelVar)
     % labelVar: column used as class label ("artist_name" by default, "genre" for the genre stage)
     if nargin < 3, labelVar = "artist_name"; end
     clipLen = 5; maxClips = 6;
-    W = readtable(tracksCsv);
+    W = readtable(tracksCsv, "Delimiter", ",");
     parts = cell(height(W), 1);
     for i = 1:height(W)
         info = audioinfo(track_path(W.track_id(i)));
