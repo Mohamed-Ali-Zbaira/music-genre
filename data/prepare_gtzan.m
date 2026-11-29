@@ -8,7 +8,7 @@ function G = prepare_gtzan()
         d = dir(fullfile(root, g, "*.wav"));
         d = d(~startsWith({d.name}, "._"));                 % macOS resource-fork files
         for i = 1:numel(d)
-            f = fullfile(d(i).folder, d(i).name);
+            f = fullfile(root, g, d(i).name);
             if string(d(i).name) == "jazz.00054.wav", continue, end   % known corrupted file
             try
                 info = audioinfo(f);
