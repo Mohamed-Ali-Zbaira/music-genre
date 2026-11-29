@@ -1,13 +1,14 @@
 function yPred = feature_classify(Xtr, ytr, gtr, Xte, method)
-    % Feature-based classifier. Standardisation, and for the SVM the choice of the
-    % hyperparameters (grouped inner cross-validation), use the training clips only.
-    %   Xtr, Xte : clips x features;  ytr : labels;  gtr : groups of the training clips
-    %   method   : "knn", "lda", "svm" (tuned) or "svmfixed" (C = 1, KernelScale = 2*sqrt(d))
+    % method: "knn", "lda", "svm" (small grid), "svmwide" (wider grid), "svmfixed" (no tuning)
     ytr = string(ytr(:));
     switch lower(method)
         case "svm"
-            [C, ks] = tune_svm(Xtr, ytr, gtr);
+            [C, ks] = tune_svm(Xtr, ytr, gtr, [1 10], [0.5 1 2]);
             fprintf("   SVM: C = %g, KernelScale = %.1f\n", C, ks)
+            yPred = fit_predict(Xtr, ytr, Xte, "svm", [C ks]);
+        case "svmwide"
+            [C, ks] = tune_svm(Xtr, ytr, gtr, [1 10 100], [0.5 1 2 4]);
+            fprintf("   SVM (wide grid): C = %g, KernelScale = %.1f\n", C, ks)
             yPred = fit_predict(Xtr, ytr, Xte, "svm", [C ks]);
         case "svmfixed"
             yPred = fit_predict(Xtr, ytr, Xte, "svm", [1 2*sqrt(size(Xtr, 2))]);
@@ -32,10 +33,8 @@ function yPred = fit_predict(Xtr, ytr, Xte, method, p)
     yPred = string(predict(mdl, B));
 end
 
-function [bestC, bestKs] = tune_svm(X, y, g)
-    d  = size(X, 2);
-    Cs = [1 10];
-    Ks = sqrt(d) * [0.5 1 2];
+function [bestC, bestKs] = tune_svm(X, y, g, Cs, Kf)
+    Ks = sqrt(size(X, 2)) * Kf;
     f  = grouped_split(g, y, 3, 7);          % inner folds, grouped like the outer split
     best = -inf;  bestC = Cs(1);  bestKs = Ks(1);
     for C = Cs
